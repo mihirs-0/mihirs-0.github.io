@@ -86,3 +86,11 @@ Local tests use Cloudflare's actual runtime with a simulated GitHub contents ser
 - **Routes** (session required; only the `map-admin.mihirss.com` origin, not the public site): `GET/POST /api/notebook/projects`, `GET/POST /api/notebook/projects/<slug>`, `POST /api/notebook/projects/<slug>/delete`.
 - **Saving:** the page autosaves the whole project with its revision number. A save made from an older revision is refused (409, `stale`), so two open tabs cannot overwrite each other.
 - **Preregistration:** when an experiment moves out of draft, the Worker stamps `registered_at` and a SHA-256 `registered_hash` of the title and plan. After that the title and plan cannot change, the experiment cannot be deleted, and its status only moves forward (preregistered → running → concluded). Results, deviations and the verdict stay writable. Projects holding preregistered experiments can be archived, not deleted. The git history of the private repository is the independent timestamp.
+
+### Personal blog
+
+`https://map-admin.mihirss.com/notebook/blog` is a private blog behind the same login, linked from the notebook home. It is the public blog editor (`blog/admin.html`) opened in personal mode, with a reading view.
+
+- **Storage:** the private repository `research-notebook`: `journal/index.json`, `journal/posts/<slug>.json`, images in `journal/images/<slug>/`. Same `NOTEBOOK_GITHUB_TOKEN`; nothing reaches the public site repository.
+- **Routes** (session required; only the `map-admin.mihirss.com` origin): `GET/POST /api/notebook/blog/posts`, `GET/POST /api/notebook/blog/posts/<slug>`, `POST /api/notebook/blog/posts/<slug>/delete`, `POST /api/notebook/blog/image-from-link`.
+- **Images** are served by `GET /api/notebook/blog/images/<slug>/<file>` to a signed-in session only (`cache-control: private`).

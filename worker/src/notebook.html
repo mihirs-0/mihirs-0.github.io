@@ -236,6 +236,7 @@ dialog p{font-size:17px;line-height:1.5;margin:0 0 14px}
   <section class="sect" id="nowSect"><h2>Working on now</h2><ul class="now" id="nowList"></ul></section>
   <section class="sect"><h2>Projects</h2><div class="grid" id="projectGrid"></div></section>
   <details class="arch hidden" id="archived"><summary>Archived</summary><ul id="archList"></ul></details>
+  <section class="sect"><h2>Personal blog</h2><ul class="now" id="journalList"></ul></section>
 </div>
 
 <div id="projectView" class="hidden">
@@ -401,6 +402,7 @@ async function openHome() {
   P = null; show('homeView');
   $('homeStatus').textContent = 'Loading…';
   try {
+    loadJournal();
     const { projects } = await api('/api/notebook/projects');
     $('homeStatus').textContent = '';
     renderHome(projects);
@@ -409,6 +411,20 @@ async function openHome() {
     $('homeStatus').textContent = e.message;
     renderHome([]);
   }
+}
+async function loadJournal() {
+  const list = $('journalList'); list.textContent = '';
+  const write = el('li'), w = el('a'); w.href = '/notebook/blog'; w.append(el('span', 'nt', '+ Write'));
+  write.appendChild(w);
+  try {
+    const { posts } = await api('/api/notebook/blog/posts');
+    for (const p of posts) {
+      const li = el('li'), a = el('a'); a.href = '/notebook/blog#' + encodeURIComponent(p.slug);
+      a.append(el('span', 'nt', p.title), el('span', 'np', p.date));
+      li.appendChild(a); list.appendChild(li);
+    }
+  } catch {}
+  list.appendChild(write);
 }
 function counts(x) {
   const parts = [];

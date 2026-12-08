@@ -3,7 +3,7 @@ import admin from "../../instruments/map-of-reality-admin.html";
 import blogAdmin from "../../blog/admin.html";
 import notebook from "./notebook.html";
 
-const PAGES = { "/admin": admin, "/blog": blogAdmin, "/notebook": notebook };
+const PAGES = { "/admin": admin, "/blog": blogAdmin, "/notebook": notebook, "/notebook/blog": blogAdmin };
 
 export default {
   async fetch(request, env) {

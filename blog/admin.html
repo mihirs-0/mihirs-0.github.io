@@ -90,10 +90,10 @@ input.box:focus{border-color:#8C3B2E}
 <body>
 <div class="paper">
   <div class="top">
-    <div class="eyebrow">Private · Blog</div>
+    <div class="eyebrow" id="eyebrow">Private · Blog</div>
     <nav id="nav" class="hidden">
       <button type="button" id="navPosts">Posts</button>
-      <a href="https://mihirss.com/blog.html" style="color:#5B554B">View blog</a>
+      <a href="https://mihirss.com/blog.html" id="viewBlog" style="color:#5B554B">View blog</a>
       <button type="button" id="logoutButton">Sign out</button>
     </nav>
   </div>
@@ -113,11 +113,21 @@ input.box:focus{border-color:#8C3B2E}
 
   <section id="listPanel" class="hidden">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
-      <h1>Posts</h1>
+      <h1 id="listTitle">Posts</h1>
       <button class="btn" type="button" id="newButton">New post</button>
     </div>
     <ul id="posts" class="posts"></ul>
     <p id="listStatus" class="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="readPanel" class="hidden">
+    <div class="eyebrow" id="readDate" style="margin-top:28px"></div>
+    <h1 id="readTitle"></h1>
+    <div id="readBody" class="editor" style="min-height:0;margin-top:24px"></div>
+    <div class="actions" style="display:flex;gap:12px">
+      <button class="btn secondary" type="button" id="readBack">Back</button>
+      <button class="btn" type="button" id="readEdit">Edit</button>
+    </div>
   </section>
 
   <section id="editPanel" class="hidden">
@@ -172,6 +182,9 @@ input.box:focus{border-color:#8C3B2E}
 
 <script>
 const API_BASE = 'https://map-admin.mihirss.com';
+// Opened at /notebook/blog, this editor writes the personal blog, kept in the private notebook repository.
+const PERSONAL = location.pathname.startsWith('/notebook/blog');
+const BLOG = PERSONAL ? '/api/notebook/blog' : '/api/blog';
 const $ = id => document.getElementById(id);
 const editor = $('editor'), titleEl = $('title');
 let current = null;          // slug of the post being edited, or null for a new one
@@ -189,7 +202,7 @@ async function api(path, options={}) {
 }
 
 function show(panel) {
-  for (const id of ['loginPanel','listPanel','editPanel']) $(id).classList.toggle('hidden', id !== panel);
+  for (const id of ['loginPanel','listPanel','readPanel','editPanel']) $(id).classList.toggle('hidden', id !== panel);
   $('nav').classList.toggle('hidden', panel === 'loginPanel');
   $('footbar').classList.toggle('hidden', panel !== 'editPanel');
   $('bubble').classList.add('hidden');
@@ -329,7 +342,7 @@ async function imageLink() {
   if (!url || !url.trim()) return;
   $('editStatus').textContent = 'Fetching image…';
   try {
-    const { data } = await api('/api/blog/image-from-link', { method: 'POST', body: JSON.stringify({ url: url.trim() }) });
+    const { data } = await api(BLOG + '/image-from-link', { method: 'POST', body: JSON.stringify({ url: url.trim() }) });
     const [head, b64] = data.split(',');
     const blob = new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: head.slice(5, head.indexOf(';')) });
     editor.focus();
@@ -529,7 +542,7 @@ titleEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDef
 function fitTitle() { titleEl.style.height = 'auto'; titleEl.style.height = titleEl.scrollHeight + 'px'; }
 
 /* ---------- local drafts ---------- */
-const draftKey = () => 'blog-draft:' + (current || 'new');
+const draftKey = () => (PERSONAL ? 'personal-draft:' : 'blog-draft:') + (current || 'new');
 let saveTimer = null, dirty = false;
 function changed() {
   dirty = true; updateMeta();
@@ -550,15 +563,18 @@ function clearDraft() { try { localStorage.removeItem(draftKey()); } catch {} }
 async function openList() {
   show('listPanel'); $('listStatus').textContent = 'Loading…'; $('posts').innerHTML = '';
   try {
-    posts = (await api('/api/blog/posts')).posts;
+    posts = (await api(BLOG + '/posts')).posts;
+    history.replaceState(null, '', location.pathname);
     $('listStatus').textContent = '';
     if (!posts.length) { $('posts').innerHTML = '<li class="empty">No posts yet.</li>'; return; }
     for (const p of posts) {
       const li = document.createElement('li');
-      const t = document.createElement('span'); t.className = 't'; t.textContent = p.title; t.onclick = () => openEditor(p.slug);
+      const t = document.createElement('span'); t.className = 't'; t.textContent = p.title; t.onclick = () => PERSONAL ? openReader(p.slug) : openEditor(p.slug);
       const row = document.createElement('span'); row.className = 'row';
       const d = document.createElement('span'); d.className = 'd'; d.textContent = p.date;
-      const view = document.createElement('a'); view.href = 'https://mihirss.com/blog/post.html?p=' + p.slug; view.textContent = 'View'; view.className = 'd'; view.style.color = '#5B554B';
+      let view;
+      if (PERSONAL) { view = document.createElement('button'); view.textContent = 'Read'; view.onclick = () => openReader(p.slug); }
+      else { view = document.createElement('a'); view.href = 'https://mihirss.com/blog/post.html?p=' + p.slug; view.textContent = 'View'; view.className = 'd'; view.style.color = '#5B554B'; }
       const edit = document.createElement('button'); edit.textContent = 'Edit'; edit.onclick = () => openEditor(p.slug);
       const del = document.createElement('button'); del.textContent = 'Delete'; del.onclick = () => remove(p);
       row.append(d, view, edit, del); li.append(t, row); $('posts').append(li);
@@ -566,15 +582,27 @@ async function openList() {
   } catch (err) { $('listStatus').textContent = err.message; }
 }
 
+async function openReader(slug) {
+  show('readPanel'); history.replaceState(null, '', '#' + slug);
+  $('readTitle').textContent = ''; $('readDate').textContent = 'Loading…'; $('readBody').innerHTML = '';
+  $('readEdit').onclick = () => openEditor(slug);
+  try {
+    const { post } = await api(BLOG + '/posts/' + encodeURIComponent(slug));
+    $('readTitle').textContent = post.title;
+    $('readDate').textContent = post.date + (post.updated_timestamp ? ' · edited ' + post.updated_timestamp.slice(0, 10) : '');
+    $('readBody').innerHTML = cleanHTML(post.html);
+  } catch (err) { $('readDate').textContent = err.message; }
+}
+
 async function openEditor(slug) {
   current = slug || null; dirty = false;
   titleEl.value = ''; editor.innerHTML = ''; $('editStatus').textContent = '';
-  $('publishButton').textContent = current ? 'Update' : 'Publish';
+  $('publishButton').textContent = PERSONAL ? 'Save' : current ? 'Update' : 'Publish';
   show('editPanel');
   if (current) {
     $('editStatus').textContent = 'Loading…';
     try {
-      const { post } = await api('/api/blog/posts/' + encodeURIComponent(current));
+      const { post } = await api(BLOG + '/posts/' + encodeURIComponent(current));
       titleEl.value = post.title; editor.innerHTML = post.html; $('editStatus').textContent = '';
     } catch (err) { $('editStatus').textContent = err.message; return; }
   }
@@ -598,14 +626,15 @@ async function publish() {
   const title = titleEl.value.trim(), html = cleanHTML(copy.innerHTML);
   if (!title) { $('editStatus').textContent = 'Add a title first.'; titleEl.focus(); return; }
   if (!html) { $('editStatus').textContent = 'The post is empty.'; return; }
-  const button = $('publishButton'); button.disabled = true; $('editStatus').textContent = current ? 'Updating…' : 'Publishing…';
+  const button = $('publishButton'); button.disabled = true; $('editStatus').textContent = PERSONAL ? 'Saving…' : current ? 'Updating…' : 'Publishing…';
   try {
-    const path = '/api/blog/posts' + (current ? '/' + encodeURIComponent(current) : '');
+    const path = BLOG + '/posts' + (current ? '/' + encodeURIComponent(current) : '');
     const data = await api(path, { method:'POST', body: JSON.stringify({ title, html, images }) });
     clearDraft(); current = data.slug; dirty = false;
-    if (n) { try { editor.innerHTML = (await api('/api/blog/posts/' + encodeURIComponent(data.slug))).post.html; } catch {} }
-    button.textContent = 'Update';
+    if (n) { try { editor.innerHTML = (await api(BLOG + '/posts/' + encodeURIComponent(data.slug))).post.html; } catch {} }
+    button.textContent = PERSONAL ? 'Save' : 'Update';
     $('editStatus').innerHTML = '';
+    if (PERSONAL) { $('editStatus').textContent = 'Saved privately.'; return; }
     const a = document.createElement('a'); a.href = 'https://mihirss.com/blog/post.html?p=' + data.slug; a.target = '_blank'; a.rel = 'noopener';
     a.textContent = 'View post';
     $('editStatus').append('Published — live in about a minute. ', a);
@@ -614,9 +643,9 @@ async function publish() {
 }
 
 async function remove(p) {
-  if (!confirm('Delete "' + p.title + '"? It disappears from the site; GitHub history keeps a copy.')) return;
+  if (!confirm('Delete "' + p.title + '"? ' + (PERSONAL ? 'The private repository\'s history keeps a copy.' : 'It disappears from the site; GitHub history keeps a copy.'))) return;
   $('listStatus').textContent = 'Deleting…';
-  try { await api('/api/blog/posts/' + encodeURIComponent(p.slug) + '/delete', { method:'POST', body:'{}' }); await openList(); }
+  try { await api(BLOG + '/posts/' + encodeURIComponent(p.slug) + '/delete', { method:'POST', body:'{}' }); await openList(); }
   catch (err) { $('listStatus').textContent = err.message; }
 }
 
@@ -629,6 +658,14 @@ $('newButton').onclick = () => openEditor(null);
 $('backButton').onclick = leaveEditor;
 $('navPosts').onclick = () => $('editPanel').classList.contains('hidden') ? openList() : leaveEditor();
 $('publishButton').onclick = publish;
+$('readBack').onclick = openList;
+if (PERSONAL) {
+  document.title = 'Personal blog — Notebook';
+  $('eyebrow').textContent = 'Private · Personal blog';
+  $('listTitle').textContent = 'Personal blog';
+  $('viewBlog').textContent = '← Notebook'; $('viewBlog').href = '/notebook';
+  $('publishButton').textContent = 'Save';
+}
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
 $('loginForm').addEventListener('submit', async e => {
@@ -646,7 +683,8 @@ $('logoutButton').onclick = async () => {
 };
 
 (async () => {
-  try { (await api('/api/me')).authenticated ? openList() : show('loginPanel'); }
+  const start = () => PERSONAL && location.hash.length > 1 ? openReader(decodeURIComponent(location.hash.slice(1))) : openList();
+  try { (await api('/api/me')).authenticated ? start() : show('loginPanel'); }
   catch { show('loginPanel'); }
 })();
 </script>

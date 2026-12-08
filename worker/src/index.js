@@ -1,4 +1,4 @@
-import { blogRoutes } from "./blog.js";
+import { blogRoutes, PERSONAL_BLOG } from "./blog.js";
 import { notebookRoutes } from "./notebook.js";
 
 const REPO = "mihirs-0/mihirs-0.github.io";
@@ -161,6 +161,23 @@ function validConfidence(value) {
 }
 
 const blog = blogRoutes({ json, readBody, github, ApiError, cleanText });
+
+// The personal blog lives in the private notebook repository, reached with the notebook token.
+function notebookGithub(env, path, options = {}) {
+  return fetch(`https://api.github.com/repos/mihirs-0/research-notebook/${path}`, {
+    ...options,
+    redirect: "manual",
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      "accept": "application/vnd.github+json",
+      "authorization": `Bearer ${env.NOTEBOOK_GITHUB_TOKEN.trim()}`,
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "research-notebook-worker",
+      ...(options.headers || {}),
+    },
+  });
+}
+const personalBlog = blogRoutes({ json, readBody, github: notebookGithub, ApiError, cleanText, store: PERSONAL_BLOG });
 const notebook = notebookRoutes({ json, readBody, ApiError });
 
 const api = {
@@ -215,6 +232,15 @@ const api = {
       return json({ ok: false, error: "Authentication required." }, 401, headers);
     }
 
+    if (url.pathname.startsWith("/api/notebook/blog/")) {
+      // Same rules as the notebook: only its own page may call, and only with the private token set.
+      const from = request.headers.get("Origin");
+      if (from && from !== "https://map-admin.mihirss.com") return json({ ok: false, error: "Origin is not allowed." }, 403, headers);
+      if (typeof env.NOTEBOOK_GITHUB_TOKEN !== "string" || !env.NOTEBOOK_GITHUB_TOKEN.trim()) {
+        return json({ ok: false, error: "The personal blog isn't connected to its private repository yet (NOTEBOOK_GITHUB_TOKEN is not set)." }, 503, headers);
+      }
+      return personalBlog(request, env, url, headers);
+    }
     if (url.pathname.startsWith("/api/notebook/")) return notebook(request, env, url, headers);
     if (sectionRoute) return blog(request, env, url, headers);
 

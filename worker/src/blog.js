@@ -1,10 +1,23 @@
-// Blog routes. Same session, origin checks and GitHub token as the ledger;
-// every publish is one commit made through the Git Data API.
-const INDEX_PATH = "data/blog.json";
-const POST_DIR = "data/blog";
+// Blog routes. Same session and origin checks as the ledger; every publish is
+// one commit made through the Git Data API. The same routes serve two stores:
+// the public blog in the site repository, and the personal blog kept in the
+// private notebook repository.
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_HTML = 400000;
 const SITE = "https://mihirss.com";
+const IMAGE_NAME = /^[a-f0-9]{16}\.(png|jpg|gif|webp)$/;
+const IMAGE_MIME = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+
+export const PUBLIC_BLOG = {
+  prefix: "/api/blog", indexPath: "data/blog.json", postDir: "data/blog", imageDir: "assets/blog",
+  imageBase: `${SITE}/assets/blog`, branch: env => env.LEDGER_BRANCH, label: "Blog",
+  repoName: "mihirs-0.github.io", tokenName: "GITHUB_TOKEN",
+};
+export const PERSONAL_BLOG = {
+  prefix: "/api/notebook/blog", indexPath: "journal/index.json", postDir: "journal/posts", imageDir: "journal/images",
+  imageBase: "https://map-admin.mihirss.com/api/notebook/blog/images", branch: () => "main", label: "Personal blog",
+  repoName: "research-notebook", tokenName: "NOTEBOOK_GITHUB_TOKEN", serveImages: true,
+};
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_IMAGES_TOTAL = 15 * 1024 * 1024;
 // Uploaded images are recognised by their leading bytes, not by what the browser claims.
@@ -131,18 +144,19 @@ function decode(file) {
     .decode(Uint8Array.from(atob(file.content.replace(/\n/g, "")), c => c.charCodeAt(0)));
 }
 
-export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
+export function blogRoutes({ json, readBody, github, ApiError, cleanText, store = PUBLIC_BLOG }) {
+  const INDEX_PATH = store.indexPath, POST_DIR = store.postDir;
   async function call(env, path, options) {
     const r = await github(env, path, options);
     if (r.ok) return r.json();
-    if (r.status === 401) throw new ApiError(502, "GitHub rejected the token. Check its expiry and replace the Cloudflare GITHUB_TOKEN secret if needed.");
-    if (r.status === 403) throw new ApiError(502, "GitHub denied publication (HTTP 403). Check the token has Contents read and write for mihirs-0.github.io.");
+    if (r.status === 401) throw new ApiError(502, `GitHub rejected the token. Check its expiry and replace the Cloudflare ${store.tokenName} secret if needed.`);
+    if (r.status === 403) throw new ApiError(502, `GitHub denied publication (HTTP 403). Check the token has Contents read and write for ${store.repoName}.`);
     if (r.status === 409 || r.status === 422) throw new ApiError(409, "The blog changed while publishing. Reload and try again.");
     throw new ApiError(502, "GitHub could not complete the request. Check the blog before retrying.");
   }
 
   async function head(env) {
-    const ref = await call(env, `git/ref/heads/${encodeURIComponent(env.LEDGER_BRANCH)}`);
+    const ref = await call(env, `git/ref/heads/${encodeURIComponent(store.branch(env))}`);
     return ref.object.sha;
   }
 
@@ -176,7 +190,7 @@ export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
         ...(f.sha ? { sha: f.sha } : f.content == null ? { sha: null } : { content: f.content }) })) }) });
     const made = await call(env, "git/commits", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ message, tree: tree.sha, parents: [parent] }) });
-    await call(env, `git/refs/heads/${encodeURIComponent(env.LEDGER_BRANCH)}`, { method: "PATCH",
+    await call(env, `git/refs/heads/${encodeURIComponent(store.branch(env))}`, { method: "PATCH",
       headers: { "content-type": "application/json" }, body: JSON.stringify({ sha: made.sha, force: false }) });
     return made.sha;
   }
@@ -208,8 +222,8 @@ export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
       if (!ext) throw new ApiError(400, "Only PNG, JPEG, GIF and WebP images can be uploaded.");
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
       const name = [...digest.slice(0, 8)].map(b => b.toString(16).padStart(2, "0")).join("") + "." + ext;
-      const path = `assets/blog/${slug}/${name}`;
-      urls[id] = `${SITE}/${path}`;
+      const path = `${store.imageDir}/${slug}/${name}`;
+      urls[id] = `${store.imageBase}/${slug}/${name}`;
       if (!files.some(f => f.path === path)) files.push({ path, base64: m[1] });
     }
     return { files, urls };
@@ -224,7 +238,18 @@ export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
   }
 
   return async function blog(request, env, url, headers) {
-    const path = url.pathname.slice("/api/blog".length);
+    const path = url.pathname.slice(store.prefix.length);
+    const pic = store.serveImages && path.match(/^\/images\/([a-z0-9-]{1,80})\/([^/]+)$/);
+    if (pic) {
+      // Private images are served only to a signed-in session, straight from the private repository.
+      if (request.method !== "GET") return json({ ok: false, error: "Method not allowed." }, 405, { ...headers, allow: "GET" });
+      if (!SLUG.test(pic[1]) || !IMAGE_NAME.test(pic[2])) return json({ ok: false, error: "Not found." }, 404, headers);
+      const r = await github(env, `contents/${store.imageDir}/${pic[1]}/${pic[2]}?ref=${encodeURIComponent(store.branch(env))}`,
+        { headers: { accept: "application/vnd.github.raw+json" } });
+      if (!r.ok) return json({ ok: false, error: "Not found." }, r.status === 404 ? 404 : 502, headers);
+      return new Response(r.body, { headers: { "content-type": IMAGE_MIME[pic[2].split(".").pop()],
+        "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" } });
+    }
     const one = path.match(/^\/posts\/([a-z0-9-]{1,80})$/);
     const del = path.match(/^\/posts\/([a-z0-9-]{1,80})\/delete$/);
     if (path === "/image-from-link") {
@@ -264,7 +289,7 @@ export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
         ...files,
         { path: `${POST_DIR}/${next}.json`, content: text(post) },
         { path: INDEX_PATH, content: text(index) },
-      ], `Blog: publish ${next}`);
+      ], `${store.label}: publish ${next}`);
       return json({ ok: true, slug: next, commit: sha }, 201, headers);
     }
 
@@ -275,14 +300,14 @@ export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
       index.posts.splice(at, 1);
       // Remove the images this post uploaded; other links are left alone.
       const old = await readFile(env, `${POST_DIR}/${slug}.json`, parent);
-      const prefix = `${SITE}/assets/blog/${slug}/`;
+      const prefix = `${store.imageBase}/${slug}/`;
       const images = [...new Set([...(old?.html || "").matchAll(/src="([^"]+)"/g)].map(m => m[1])
-        .filter(src => src.startsWith(prefix) && /^[a-f0-9]{16}\.(png|jpg|gif|webp)$/.test(src.slice(prefix.length))))];
+        .filter(src => src.startsWith(prefix) && IMAGE_NAME.test(src.slice(prefix.length))))];
       const sha = await commit(env, parent, [
-        ...images.map(src => ({ path: src.slice(SITE.length + 1), content: null })),
+        ...images.map(src => ({ path: `${store.imageDir}/${slug}/${src.slice(prefix.length)}`, content: null })),
         { path: `${POST_DIR}/${slug}.json`, content: null },
         { path: INDEX_PATH, content: text(index) },
-      ], `Blog: delete ${slug}`);
+      ], `${store.label}: delete ${slug}`);
       return json({ ok: true, commit: sha }, 200, headers);
     }
 
@@ -295,7 +320,7 @@ export function blogRoutes({ json, readBody, github, ApiError, cleanText }) {
       ...files,
       { path: `${POST_DIR}/${slug}.json`, content: text(post) },
       { path: INDEX_PATH, content: text(index) },
-    ], `Blog: update ${slug}`);
+    ], `${store.label}: update ${slug}`);
     return json({ ok: true, slug, commit: sha }, 200, headers);
   };
 }
