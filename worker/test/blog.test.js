@@ -39,8 +39,8 @@ function fakeGitHub() {
     if (request.method === 'POST' && path === 'git/trees') {
       const files = { ...commits[body.base_tree.slice(5)].files };
       for (const f of body.tree) {
-        assert.ok(f.path === 'data/blog.json' || /^data\/blog\/[a-z0-9-]+\.json$/.test(f.path)
-          || /^assets\/blog\/[a-z0-9-]+\/[a-f0-9]{16}\.(png|jpg|gif|webp)$/.test(f.path), 'unexpected path ' + f.path);
+        assert.ok(/^data\/(blog|shortform)\.json$/.test(f.path) || /^data\/(blog|shortform)\/[a-z0-9-]+\.json$/.test(f.path)
+          || /^assets\/(blog|shortform)\/[a-z0-9-]+\/[a-f0-9]{16}\.(png|jpg|gif|webp)$/.test(f.path), 'unexpected path ' + f.path);
         if (f.sha === null) delete files[f.path];
         else if (f.sha) { assert.ok(blobs[f.sha]); files[f.path] = 'blob:' + blobs[f.sha]; }
         else files[f.path] = f.content;
@@ -215,6 +215,26 @@ test('Cloudflare runtime: blog publishing', async t => {
     }
     assert.ok(!seen.some(u => /localhost|127\.0\.0\.1|\[::1\]/.test(u)));
     assert.equal((await call('/api/blog/image-from-link', { auth: false, data: { url: 'https://img.example.com/pic.png' } })).status, 401);
+  });
+
+  await t.test('shortform has its own store and leaves the blog alone', async () => {
+    const blogBefore = gh.files()['data/blog.json'];
+    const list = async () => (await (await call('/api/shortform/posts', { method: 'GET' })).json()).posts;
+    assert.equal((await call('/api/shortform/posts', { method: 'GET', auth: false })).status, 401);
+    assert.equal((await call('/api/shortform/posts', { auth: false, data: { title: 'x', html: '<p>x</p>' } })).status, 401);
+    assert.deepEqual(await list(), []);
+    const r = await call('/api/shortform/posts', { data: { title: 'Hello world', html: '<p>A term.<script>x</script></p><img src="upload:a1">', images: { a1: png } } });
+    assert.equal(r.status, 201);
+    assert.equal((await r.json()).slug, 'hello-world');
+    assert.equal(gh.commits[gh.head].message, 'Shortform: publish hello-world');
+    const saved = JSON.parse(gh.files()['data/shortform/hello-world.json']);
+    assert.ok(saved.html.startsWith('<p>A term.</p><img src="https://mihirss.com/assets/shortform/hello-world/'), saved.html);
+    assert.equal((await call('/api/shortform/posts/hello-world', { data: { title: 'Renamed', html: '<p>Edited</p>' } })).status, 200);
+    assert.deepEqual((await list()).map(p => [p.slug, p.title]), [['hello-world', 'Renamed']]);
+    assert.equal((await call('/api/shortform/posts/hello-world/delete', { data: {} })).status, 200);
+    assert.deepEqual(await list(), []);
+    assert.equal(gh.files()['data/blog.json'], blogBefore);
+    assert.ok(gh.files()['data/blog/hello-world.json']);
   });
 
   await t.test('a concurrent change is a conflict, not an overwrite', async () => {

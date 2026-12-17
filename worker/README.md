@@ -15,6 +15,14 @@ The same Worker, session and secrets also publish the blog.
 - Image links: `POST /api/blog/image-from-link` fetches a public http(s) link (no IP literals or local hosts, 10 s, 5 MB). If the link is a page, it follows its `og:image`/`twitter:image`. The bytes go back to the editor and are published like an upload.
 - Unlike the ledger, posts can be edited and deleted from the editor; git history keeps every earlier version.
 
+### Shortform
+
+Shortform is a tab of the blog: short entries, each readable in full on one page, with a permanent link per entry.
+
+- Editor: `https://map-admin.mihirss.com/blog/shortform` (the blog editor in shortform mode, same login).
+- Storage: `data/shortform.json`, `data/shortform/<slug>.json`, images in `assets/shortform/<slug>/`. Public page: `blog/shortform.html`, entries at `blog/shortform.html#<slug>`. A slug never changes when its entry is edited.
+- Routes: the blog's, under `/api/shortform` instead of `/api/blog`.
+
 ## Deployment
 
 - Worker: `map-of-reality-admin`

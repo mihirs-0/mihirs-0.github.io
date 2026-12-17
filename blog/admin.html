@@ -93,6 +93,7 @@ input.box:focus{border-color:#8C3B2E}
     <div class="eyebrow" id="eyebrow">Private · Blog</div>
     <nav id="nav" class="hidden">
       <button type="button" id="navPosts">Posts</button>
+      <a href="/blog/shortform" id="navOther" style="color:#5B554B">Shortform</a>
       <a href="https://mihirss.com/blog.html" id="viewBlog" style="color:#5B554B">View blog</a>
       <button type="button" id="logoutButton">Sign out</button>
     </nav>
@@ -184,7 +185,10 @@ input.box:focus{border-color:#8C3B2E}
 const API_BASE = 'https://map-admin.mihirss.com';
 // Opened at /notebook/blog, this editor writes the personal blog, kept in the private notebook repository.
 const PERSONAL = location.pathname.startsWith('/notebook/blog');
-const BLOG = PERSONAL ? '/api/notebook/blog' : '/api/blog';
+// Opened at /blog/shortform, it writes the blog's Shortform tab.
+const SHORT = location.pathname.startsWith('/blog/shortform');
+const BLOG = PERSONAL ? '/api/notebook/blog' : SHORT ? '/api/shortform' : '/api/blog';
+const publicUrl = slug => SHORT ? 'https://mihirss.com/blog/shortform.html#' + slug : 'https://mihirss.com/blog/post.html?p=' + slug;
 const $ = id => document.getElementById(id);
 const editor = $('editor'), titleEl = $('title');
 let current = null;          // slug of the post being edited, or null for a new one
@@ -542,7 +546,7 @@ titleEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDef
 function fitTitle() { titleEl.style.height = 'auto'; titleEl.style.height = titleEl.scrollHeight + 'px'; }
 
 /* ---------- local drafts ---------- */
-const draftKey = () => (PERSONAL ? 'personal-draft:' : 'blog-draft:') + (current || 'new');
+const draftKey = () => (PERSONAL ? 'personal-draft:' : SHORT ? 'shortform-draft:' : 'blog-draft:') + (current || 'new');
 let saveTimer = null, dirty = false;
 function changed() {
   dirty = true; updateMeta();
@@ -574,7 +578,7 @@ async function openList() {
       const d = document.createElement('span'); d.className = 'd'; d.textContent = p.date;
       let view;
       if (PERSONAL) { view = document.createElement('button'); view.textContent = 'Read'; view.onclick = () => openReader(p.slug); }
-      else { view = document.createElement('a'); view.href = 'https://mihirss.com/blog/post.html?p=' + p.slug; view.textContent = 'View'; view.className = 'd'; view.style.color = '#5B554B'; }
+      else { view = document.createElement('a'); view.href = publicUrl(p.slug); view.textContent = 'View'; view.className = 'd'; view.style.color = '#5B554B'; }
       const edit = document.createElement('button'); edit.textContent = 'Edit'; edit.onclick = () => openEditor(p.slug);
       const del = document.createElement('button'); del.textContent = 'Delete'; del.onclick = () => remove(p);
       row.append(d, view, edit, del); li.append(t, row); $('posts').append(li);
@@ -635,7 +639,7 @@ async function publish() {
     button.textContent = PERSONAL ? 'Save' : 'Update';
     $('editStatus').innerHTML = '';
     if (PERSONAL) { $('editStatus').textContent = 'Saved privately.'; return; }
-    const a = document.createElement('a'); a.href = 'https://mihirss.com/blog/post.html?p=' + data.slug; a.target = '_blank'; a.rel = 'noopener';
+    const a = document.createElement('a'); a.href = publicUrl(data.slug); a.target = '_blank'; a.rel = 'noopener';
     a.textContent = 'View post';
     $('editStatus').append('Published — live in about a minute. ', a);
   } catch (err) { $('editStatus').textContent = err.message; }
@@ -665,6 +669,15 @@ if (PERSONAL) {
   $('listTitle').textContent = 'Personal blog';
   $('viewBlog').textContent = '← Notebook'; $('viewBlog').href = '/notebook';
   $('publishButton').textContent = 'Save';
+  $('navOther').remove();
+}
+if (SHORT) {
+  document.title = 'Shortform — Admin';
+  $('eyebrow').textContent = 'Private · Shortform';
+  $('listTitle').textContent = $('navPosts').textContent = 'Shortform';
+  $('newButton').textContent = 'New shortform';
+  $('navOther').textContent = 'Posts'; $('navOther').href = '/blog';
+  $('viewBlog').textContent = 'View shortform'; $('viewBlog').href = 'https://mihirss.com/blog/shortform.html';
 }
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 

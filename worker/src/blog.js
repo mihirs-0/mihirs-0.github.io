@@ -1,7 +1,7 @@
 // Blog routes. Same session and origin checks as the ledger; every publish is
-// one commit made through the Git Data API. The same routes serve two stores:
-// the public blog in the site repository, and the personal blog kept in the
-// private notebook repository.
+// one commit made through the Git Data API. The same routes serve three stores:
+// the public blog and its shortform in the site repository, and the personal
+// blog kept in the private notebook repository.
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_HTML = 400000;
 const SITE = "https://mihirss.com";
@@ -12,6 +12,10 @@ export const PUBLIC_BLOG = {
   prefix: "/api/blog", indexPath: "data/blog.json", postDir: "data/blog", imageDir: "assets/blog",
   imageBase: `${SITE}/assets/blog`, branch: env => env.LEDGER_BRANCH, label: "Blog",
   repoName: "mihirs-0.github.io", tokenName: "GITHUB_TOKEN",
+};
+export const SHORTFORM = {
+  ...PUBLIC_BLOG, prefix: "/api/shortform", indexPath: "data/shortform.json", postDir: "data/shortform",
+  imageDir: "assets/shortform", imageBase: `${SITE}/assets/shortform`, label: "Shortform",
 };
 export const PERSONAL_BLOG = {
   prefix: "/api/notebook/blog", indexPath: "journal/index.json", postDir: "journal/posts", imageDir: "journal/images",

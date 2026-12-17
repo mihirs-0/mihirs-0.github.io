@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortform — Mihir Sahasrabudhe</title>
+<meta name="author" content="Mihir Sahasrabudhe">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;0,6..72,700;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;background:#F5EFE1;color:#23201C;font-family:'Newsreader',Georgia,serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+  ::selection{background:#1B2333;color:#EFE3C8;}
+  a{color:#8C3B2E;text-decoration:none;}
+  a:hover{color:#1B2333;}
+
+  .paper{max-width:1040px;margin:0 auto;min-height:100vh;padding:36px 32px 80px;}
+  .bar{display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap;}
+  .bar .home{display:block;width:64px;height:44px;overflow:hidden;opacity:.9;transition:opacity .3s;}
+  .bar .home:hover{opacity:1;}
+  .bar .home img{width:100%;height:100%;object-fit:cover;object-position:50% 35%;display:block;mix-blend-mode:multiply;}
+  nav{display:flex;gap:26px;flex-wrap:wrap;font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:#5B554B;}
+  nav a{color:inherit;transition:color .2s;}
+  nav a:hover,nav a.here{color:#8C3B2E;}
+
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:40px 64px;align-items:start;margin-top:72px;}
+  .cols > *{min-width:0;}
+  .side{position:sticky;top:40px;}
+  .numeral{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#8C3B2E;}
+  h1{font-weight:400;font-size:clamp(48px,6vw,72px);line-height:.98;margin:12px 0 0;}
+  .art{margin:48px 0 0 8%;width:min(74%,312px);height:min(64vh,720px);overflow:hidden;}
+  .art img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block;mix-blend-mode:multiply;}
+
+  .feed{margin-top:14px;border-top:1px solid rgba(35,32,28,.25);}
+  .entry{padding:26px 0 24px;border-bottom:1px solid rgba(35,32,28,.18);scroll-margin-top:20px;}
+  .entry:target{box-shadow:-18px 0 0 #F5EFE1,-21px 0 0 rgba(140,59,46,.5);}
+  .entry h2{font-weight:500;font-size:26px;line-height:1.15;margin:0;text-wrap:pretty;}
+  .entry h2 a{color:#23201C;}
+  .entry h2 a:hover{color:#8C3B2E;}
+  .entry .date{display:block;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#5B554B;margin:7px 0 0;}
+  .none{font-size:18px;color:#5B554B;padding:26px 0;margin:0;}
+
+  .body{margin-top:14px;font-size:18px;line-height:1.6;color:#3A362E;overflow-wrap:break-word;}
+  .body > :first-child{margin-top:0;}
+  .body > :last-child{margin-bottom:0;}
+  .body p,.body ul,.body ol{margin:0 0 1em;}
+  .body ul,.body ol{padding-left:1.4em;}
+  .body li{margin:.25em 0;}
+  .body li p{margin:0;}
+  .body a{border-bottom:1px solid rgba(140,59,46,.35);}
+  .body a:hover{border-bottom-color:#1B2333;}
+  .body strong{color:#23201C;font-weight:600;}
+  .body h2,.body h3,.body h4{font-weight:500;font-size:20px;line-height:1.25;color:#23201C;margin:1.4em 0 .5em;}
+  .body blockquote{margin:1.2em 0;padding:2px 0 2px 18px;border-left:3px solid rgba(140,59,46,.5);color:#5B554B;}
+  .body code{font-family:ui-monospace,Menlo,monospace;font-size:.82em;background:rgba(35,32,28,.07);padding:.1em .3em;border-radius:3px;}
+  .body pre{font-family:ui-monospace,Menlo,monospace;font-size:14px;line-height:1.55;background:#EFE6D6;padding:14px 16px;border-radius:4px;overflow-x:auto;margin:0 0 1.2em;}
+  .body pre code{background:none;padding:0;font-size:inherit;}
+  .body hr{border:0;border-top:1px solid rgba(35,32,28,.3);margin:1.6em 0;}
+  .body img{display:block;max-width:100%;height:auto;margin:1.2em auto;}
+  .body figure{margin:1.2em 0;}
+  .body figcaption{font-size:15px;color:#5B554B;text-align:center;margin-top:.6em;}
+  .body .align-center{text-align:center;}
+  .body .align-right{text-align:right;}
+  .body .align-justify{text-align:justify;hyphens:auto;}
+  .body img.align-right{margin-right:0;}
+
+  @media (max-width:760px){.art{display:none;}.side{position:static;}}
+</style>
+</head>
+<body>
+<div class="paper">
+  <header class="bar">
+    <a class="home" href="../"><img src="../assets/art/megh-dutam.jpg" alt="Home"></a>
+    <nav>
+      <a href="../blog.html" class="here">Blog</a>
+      <a href="../readings.html">Readings</a>
+      <a href="../photographs.html">Photographs</a>
+      <a href="../instruments.html">Instruments</a>
+      <a href="../#colophon">About</a>
+    </nav>
+  </header>
+
+  <main class="cols">
+    <div class="side">
+      <div class="numeral">I</div>
+      <h1>Blog</h1>
+      <div class="art"><img src="../assets/art/ghulam-ali-khan.jpg" alt=""></div>
+    </div>
+    <div>
+      <nav aria-label="Blog sections">
+        <a href="../blog.html">Posts</a>
+        <a href="shortform.html" class="here" aria-current="page">Shortform</a>
+      </nav>
+      <div class="feed"></div>
+    </div>
+  </main>
+</div>
+
+<script src="render.js"></script>
+<script>
+// Entries come from data/shortform.json, newest first, written by the blog admin.
+// Each one is shown in full and has a permanent link: shortform.html#<slug>.
+const feed = document.querySelector('.feed');
+function note(text) {
+  const p = document.createElement('p'); p.className = 'none'; p.textContent = text;
+  feed.replaceChildren(p);
+}
+async function getJSON(path) {
+  const r = await fetch(path, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(path);
+  return r.json();
+}
+function entry(post) {
+  const el = document.createElement('article'); el.className = 'entry'; el.id = post.slug;
+  const h = document.createElement('h2'), a = document.createElement('a');
+  a.href = '#' + post.slug; a.textContent = post.title; h.append(a);
+  const updated = (post.updated_timestamp || '').slice(0, 10);
+  const d = document.createElement('span'); d.className = 'date';
+  d.textContent = niceDate(post.date) + (updated && updated !== post.date ? ' · updated ' + niceDate(updated) : '');
+  const doc = new DOMParser().parseFromString('<body>' + post.html + '</body>', 'text/html');
+  clean(doc.body);
+  const body = document.createElement('div'); body.className = 'body';
+  body.append(...doc.body.childNodes);
+  el.append(h, d, body);
+  return el;
+}
+(async () => {
+  try {
+    const { posts } = await getJSON('../data/shortform.json');
+    if (!posts.length) return note('Nothing here yet.');
+    const loaded = await Promise.allSettled(posts.map(p => getJSON('../data/shortform/' + p.slug + '.json')));
+    const entries = loaded.filter(r => r.status === 'fulfilled').map(r => entry(r.value));
+    if (!entries.length) throw new Error();
+    feed.replaceChildren(...entries);
+    // The linked entry did not exist when the page opened, so go to it now.
+    if (location.hash.length > 1) { const to = location.hash; history.replaceState(null, '', location.pathname); location.replace(to); }
+  } catch { note('Shortform could not be loaded. Try again in a moment.'); }
+})();
+</script>
+</body>
+</html>

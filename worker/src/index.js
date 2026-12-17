@@ -1,4 +1,4 @@
-import { blogRoutes, PERSONAL_BLOG } from "./blog.js";
+import { blogRoutes, PERSONAL_BLOG, SHORTFORM } from "./blog.js";
 import { notebookRoutes } from "./notebook.js";
 
 const REPO = "mihirs-0/mihirs-0.github.io";
@@ -161,6 +161,7 @@ function validConfidence(value) {
 }
 
 const blog = blogRoutes({ json, readBody, github, ApiError, cleanText });
+const shortform = blogRoutes({ json, readBody, github, ApiError, cleanText, store: SHORTFORM });
 
 // The personal blog lives in the private notebook repository, reached with the notebook token.
 function notebookGithub(env, path, options = {}) {
@@ -184,7 +185,7 @@ const api = {
   async fetch(request, env) {
     const headers = cors(request);
     const url = new URL(request.url);
-    const sectionRoute = url.pathname.startsWith("/api/blog/") || url.pathname.startsWith("/api/notebook/");
+    const sectionRoute = ["/api/blog/", "/api/shortform/", "/api/notebook/"].some(p => url.pathname.startsWith(p));
     const updateRoute = /^\/api\/entries\/[a-f0-9-]{36}\/updates$/.test(url.pathname);
     const method = url.pathname === "/api/me" ? "GET"
       : ["/api/login", "/api/logout", "/api/entries"].includes(url.pathname) || updateRoute ? "POST" : null;
@@ -242,6 +243,7 @@ const api = {
       return personalBlog(request, env, url, headers);
     }
     if (url.pathname.startsWith("/api/notebook/")) return notebook(request, env, url, headers);
+    if (url.pathname.startsWith("/api/shortform/")) return shortform(request, env, url, headers);
     if (sectionRoute) return blog(request, env, url, headers);
 
     if (url.pathname === "/api/entries" && request.method === "POST") {
