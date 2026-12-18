@@ -1,0 +1,8 @@
+{
+  "slug": "reg",
+  "title": "reg",
+  "date": "2026-12-18",
+  "created_timestamp": "2026-12-18T23:38:18.982Z",
+  "updated_timestamp": null,
+  "html": "<p>Regularization can be thought of as introducing an additional penalty that reshapes the loss landscape, encouraging the optimizer to prefer simpler solutions. In the polynomial fitting example, this means preferring less wiggly curves among those that fit the training data equally well. Taken from<a href=\"https://www.lesswrong.com/posts/W9u8jvg4ZvtRnHp5i/regularization\"> this post.</a> Credits to the author.</p><p><img alt=\"\" src=\"https://mihirss.com/assets/shortform/reg/a89ade9cdcca3e18.webp\"></p>"
+}

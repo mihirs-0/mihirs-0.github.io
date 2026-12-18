@@ -2,6 +2,11 @@
   "version": 1,
   "posts": [
     {
+      "slug": "reg",
+      "title": "reg",
+      "date": "2026-12-18"
+    },
+    {
       "slug": "path-dependence",
       "title": "path dependence",
       "date": "2026-12-17"
